@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
+use std::env;
 use std::fs;
+use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::path::Path;
 use chrono::Local;
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -15,6 +16,16 @@ struct ProjectInfo {
 }
 
 fn main() {
+    let args: Vec<String> = env::args().collect();
+
+    if args.iter().any(|arg| arg == "--help" || arg == "-h") {
+        print_help();
+        return;
+    }
+
+    let root_path = find_git_root().expect("No se pudo encontrar la raíz del repositorio Git (asegúrate de que exista una carpeta .git)");
+    env::set_current_dir(&root_path).expect("No se pudo cambiar al directorio raíz del proyecto");
+
     let commit_draw_path = ".git/COMMIT_DRAW";
     let project_info_path = "project_info.json";
 
@@ -111,6 +122,37 @@ fn main() {
     }
 }
 
+fn print_help() {
+    println!("RUST-COMMITS - Herramienta de Automatización de Commits");
+    println!("\nUSO:");
+    println!("  1. git add <archivos>       - Añade tus cambios al stage.");
+    println!("  2. rust-commits             - Ejecuta la herramienta por primera vez para generar el diff.");
+    println!("  3. Editar .git/COMMIT_DRAW  - Escribe tu mensaje siguiendo Conventional Commits.");
+    println!("  4. rust-commits             - Ejecuta de nuevo para confirmar el commit.");
+    println!("\nOPCIONES:");
+    println!("  -h, --help                  - Muestra esta ayuda.");
+    println!("\nCONVENTIONAL COMMITS:");
+    println!("  Formato: <tipo>(<scope>): <descripcion>");
+    println!("  Tipos comunes: feat, fix, docs, style, refactor, perf, test, chore.");
+    println!("\nVERSIONADO AUTOMÁTICO:");
+    println!("  - feat: Incrementa versión MINOR (0.X.0)");
+    println!("  - fix:  Incrementa versión PATCH (0.0.X)");
+    println!("  - ! o BREAKING CHANGE: Incrementa MAJOR (X.0.0)");
+}
+
+fn find_git_root() -> Option<PathBuf> {
+    let mut curr_dir = env::current_dir().ok()?;
+    loop {
+        if curr_dir.join(".git").is_dir() {
+            return Some(curr_dir);
+        }
+        if !curr_dir.pop() {
+            break;
+        }
+    }
+    None
+}
+
 fn handle_version_and_changelog(commit_msg: &str, info_path: &str) {
     let mut info: ProjectInfo = {
         let content = fs::read_to_string(info_path).expect("No se pudo leer project_info.json");
@@ -123,16 +165,22 @@ fn handle_version_and_changelog(commit_msg: &str, info_path: &str) {
         return;
     }
 
-    let major: u32 = parts[0].parse().unwrap_or(0);
+    let mut major: u32 = parts[0].parse().unwrap_or(0);
     let mut minor: u32 = parts[1].parse().unwrap_or(0);
     let mut patch: u32 = parts[2].parse().unwrap_or(0);
     let mut updated = false;
 
-    if commit_msg.starts_with("feat:") {
+    // Detectar Breaking Change para Major
+    if commit_msg.contains("!") || commit_msg.contains("BREAKING CHANGE:") {
+        major += 1;
+        minor = 0;
+        patch = 0;
+        updated = true;
+    } else if commit_msg.starts_with("feat:") || (commit_msg.contains("(") && commit_msg.starts_with("feat")) {
         minor += 1;
         patch = 0;
         updated = true;
-    } else if commit_msg.starts_with("fix:") {
+    } else if commit_msg.starts_with("fix:") || (commit_msg.contains("(") && commit_msg.starts_with("fix")) {
         patch += 1;
         updated = true;
     }
@@ -171,3 +219,4 @@ fn update_changelog(commit_msg: &str, version: &str) {
     content.push_str(&entry);
     fs::write("CHANGELOG.md", content).expect("No se pudo actualizar CHANGELOG.md");
 }
+
