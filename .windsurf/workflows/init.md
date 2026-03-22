@@ -1,0 +1,17 @@
+- Este sera un proyecto en Rust que permitira hacer commits automaticos a un repositorio git usando convetioanl commits
+- Creara un archivo .gitmessage.txt en la raiz del proyecto con el siguiente contenido:
+    ## TIPOS POSIBLES 
+    - feat:     Nueva característica
+    - fix:      Corrección de un error
+    - docs:     Cambios en documentación
+    - style:    Formato (espacios, puntos y coma...)
+    - refactor: Refactorización de código
+    - test:     Añadir o arreglar tests
+    - chore:    Tareas de mantenimiento
+- Todos los cambios deben seguir el formato de conventional commits y seran leidos dentro de un archivo dentro de .git llamado COMMIT_DRAW
+- Una vez efectuado el commit este archivo debe ser vacio y si no existe crearlo
+- si no existe un repositorio git, debe crear uno
+- hacel el primmer commit con initial commit
+- tendremnos un json con la informacion del proyecto, carpeta, version autor licencia 
+- debe tener capacidad de crear un changelog 
+- incrementar la version del proyecto de forma automatica cuando se detecten nuevas features o fixes

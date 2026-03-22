@@ -1,0 +1,8 @@
+## TIPOS POSIBLES 
+- feat:     Nueva característica
+- fix:      Corrección de un error
+- docs:     Cambios en documentación
+- style:    Formato (espacios, puntos y coma...)
+- refactor: Refactorización de código
+- test:     Añadir o arreglar tests
+- chore:    Tareas de mantenimiento
