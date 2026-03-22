@@ -29,26 +29,51 @@ fn main() {
         .to_string();
 
     if commit_content.is_empty() {
-        // Si está vacío, intentar pre-poblar con el diff
-        let diff = Command::new("git")
+        // Obtener resumen estadístico
+        let stat_output = Command::new("git")
             .args(&["diff", "--staged", "--stat"])
+            .output()
+            .expect("Fallo al obtener git diff --stat");
+
+        // Obtener diff detallado
+        let diff_output = Command::new("git")
+            .args(&["diff", "--staged"])
             .output()
             .expect("Fallo al obtener git diff");
 
-        let diff_str = String::from_utf8_lossy(&diff.stdout);
+        let stat_str = String::from_utf8_lossy(&stat_output.stdout);
+        let diff_str = String::from_utf8_lossy(&diff_output.stdout);
         
-        if diff_str.trim().is_empty() {
+        if stat_str.trim().is_empty() {
             println!("No hay cambios en el stage (usa 'git add').");
             return;
         }
 
-        let template = format!(
-            "<tipo>: <descripcion>\n\n# CAMBIOS DETECTADOS:\n{}",
-            diff_str.lines().map(|l| format!("# {}", l)).collect::<Vec<_>>().join("\n")
-        );
+        let mut template = String::from("<tipo>(<scope>): <descripcion>\n\n[cuerpo opcional]\n\n[footer opcional]\n\n");
+        template.push_str("# --- ESTÁNDAR CONVENTIONAL COMMITS ---\n");
+        template.push_str("# <tipo>(<scope>): <descripcion>\n#\n");
+        template.push_str("# TIPOS:\n");
+        template.push_str("#   feat:     Nueva característica (corresponde a MINOR en SemVer)\n");
+        template.push_str("#   fix:      Corrección de un error (corresponde a PATCH en SemVer)\n");
+        template.push_str("#   docs:     Cambios en documentación\n");
+        template.push_str("#   style:    Formato (espacios, comas, etc; sin cambios en lógica)\n");
+        template.push_str("#   refactor: Cambio de código que ni corrige un error ni añade una característica\n");
+        template.push_str("#   perf:     Cambio de código que mejora el rendimiento\n");
+        template.push_str("#   test:     Añadir tests faltantes o corregir existentes\n");
+        template.push_str("#   chore:    Cambios en el proceso de construcción o herramientas auxiliares\n#\n");
+        template.push_str("# SCOPE (Opcional):\n");
+        template.push_str("#   Un nombre de sección (ej: auth, database, ui)\n#\n");
+        template.push_str("# BREAKING CHANGE (Opcional):\n");
+        template.push_str("#   Añadir '!' tras el tipo o 'BREAKING CHANGE:' en el footer para MAJOR en SemVer\n#\n");
+        
+        template.push_str("# RESUMEN DE CAMBIOS STAGED:\n");
+        template.push_str(&stat_str.lines().map(|l| format!("# {}", l)).collect::<Vec<_>>().join("\n"));
+
+        template.push_str("\n\n# DETALLE DE CAMBIOS:\n");
+        template.push_str(&diff_str.lines().map(|l| format!("# {}", l)).collect::<Vec<_>>().join("\n"));
 
         fs::write(commit_draw_path, template).expect("No se pudo escribir en .git/COMMIT_DRAW");
-        println!("COMMIT_DRAW ha sido pre-poblado con los cambios detectados.");
+        println!("COMMIT_DRAW ha sido pre-poblado con el diff detallado.");
         println!("Por favor, edita .git/COMMIT_DRAW y vuelve a ejecutar.");
         return;
     }
