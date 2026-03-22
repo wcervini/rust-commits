@@ -23,13 +23,47 @@ fn main() {
         fs::write(commit_draw_path, "").expect("No se pudo crear .git/COMMIT_DRAW");
     }
 
-    let commit_content = fs::read_to_string(commit_draw_path)
+    let mut commit_content = fs::read_to_string(commit_draw_path)
         .expect("No se pudo leer .git/COMMIT_DRAW")
         .trim()
         .to_string();
 
     if commit_content.is_empty() {
-        println!("No hay mensajes de commit en .git/COMMIT_DRAW");
+        // Si está vacío, intentar pre-poblar con el diff
+        let diff = Command::new("git")
+            .args(&["diff", "--staged", "--stat"])
+            .output()
+            .expect("Fallo al obtener git diff");
+
+        let diff_str = String::from_utf8_lossy(&diff.stdout);
+        
+        if diff_str.trim().is_empty() {
+            println!("No hay cambios en el stage (usa 'git add').");
+            return;
+        }
+
+        let template = format!(
+            "<tipo>: <descripcion>\n\n# CAMBIOS DETECTADOS:\n{}",
+            diff_str.lines().map(|l| format!("# {}", l)).collect::<Vec<_>>().join("\n")
+        );
+
+        fs::write(commit_draw_path, template).expect("No se pudo escribir en .git/COMMIT_DRAW");
+        println!("COMMIT_DRAW ha sido pre-poblado con los cambios detectados.");
+        println!("Por favor, edita .git/COMMIT_DRAW y vuelve a ejecutar.");
+        return;
+    }
+
+    // Filtrar líneas de comentario (que empiezan con #)
+    commit_content = commit_content
+        .lines()
+        .filter(|line| !line.trim().starts_with('#'))
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim()
+        .to_string();
+
+    if commit_content.is_empty() {
+        println!("El mensaje de commit está vacío tras filtrar comentarios.");
         return;
     }
 
