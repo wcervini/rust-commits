@@ -1,8 +1,8 @@
 {
   "name": "rust-commits",
-  "version": "0.2.0",
+  "version": "0.5.0",
   "author": "Walter Cervini",
-  "email": "waltercervini@gmail.com",
+  "email": "wcervini@gmail.com",
   "license": "MIT",
   "description": "Automatización de commits en Rust siguiendo Conventional Commits"
 }

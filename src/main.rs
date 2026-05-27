@@ -216,19 +216,49 @@ fn forzar_actualizacion_changelog(info_path: &str) {
     handle_version_and_changelog(&last_commit_msg, info_path);
 }
 
+// NUEVA LOGICA: Inicializa los archivos leyendo el author y email desde las globales de git
 fn inicializar_archivos(info_path: &str) {
     if !Path::new(info_path).exists() {
+        // Consultar user.name global de Git
+        let git_name_output = Command::new("git")
+            .args(&["config", "--global", "user.name"])
+            .output()
+            .ok();
+        
+        // Consultar user.email global de Git
+        let git_email_output = Command::new("git")
+            .args(&["config", "--global", "user.email"])
+            .output()
+            .ok();
+
+        let author_name = git_name_output
+            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "Autor".to_string());
+
+        let author_email = git_email_output
+            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "autor@example.com".to_string());
+
+        // Usar el nombre del directorio actual como nombre por defecto del proyecto
+        let project_name = env::current_dir()
+            .ok()
+            .and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_string()))
+            .unwrap_or_else(|| "mi-proyecto".to_string());
+
         let default_info = ProjectInfo {
-            name: "mi-proyecto-rust".to_string(),
+            name: project_name,
             version: "0.1.0".to_string(),
-            author: "Autor".to_string(),
-            email: "autor@example.com".to_string(),
+            author: author_name,
+            email: author_email,
             license: "MIT".to_string(),
             description: "Proyecto automatizado con rust-commits".to_string(),
         };
+
         let json_content = serde_json::to_string_pretty(&default_info).expect("Error al serializar JSON");
         fs::write(info_path, json_content).expect("No se pudo crear project_info.json");
-        println!("✅ Archivo 'project_info.json' creado.");
+        println!("✅ Archivo 'project_info.json' creado con tus datos globales de Git.");
     }
 
     let changelog_path = "CHANGELOG.md";
@@ -244,6 +274,7 @@ fn print_help() {
     println!("  cargo run -- <comando>    (O 'rust-commits <comando>' si está instalado globalmente)");
     println!("\nCOMANDOS:");
     println!("  init           - Crea los archivos project_info.json y CHANGELOG.md si no existen.");
+    println!("                   Lee automáticamente tu configuración global de Git para rellenar autor y email.");
     println!("  mess / message - Lee los archivos en el stage de Git y los vuelca en '.messajes'.");
     println!("                   Si ya tiene contenido, le anexa los nuevos cambios al final de forma automática.");
     println!("  co             - Realiza el commit definitivo leyendo el archivo '.messajes':");
